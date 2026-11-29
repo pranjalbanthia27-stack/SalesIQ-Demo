@@ -1,6 +1,16 @@
 # SalesIQ – AI-Powered Retail Intelligence
 
 SalesIQ is an interactive retail analytics and machine learning platform that transforms historical sales data into actionable business insights and future sales forecasts.
+## Live Application
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://salesiq-demo.streamlit.app)
+
+**Try SalesIQ:** https://salesiq-demo.streamlit.app
+
+Explore the interactive dashboard using the demo dataset
+or upload your own CSV/Excel dataset for personalized
+sales analytics, machine learning forecasts, and
+automated business insights.
 
 ## Key Features
 
