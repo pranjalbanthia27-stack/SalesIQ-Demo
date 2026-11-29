@@ -39,15 +39,25 @@ else:
         st.info('Upload a sales dataset to begin. Forecasting requires at least 36 consecutive months.')
         st.stop()
     dataset_key = hashlib.sha256(upload.getvalue()).hexdigest() + fmt + upload.name
-    if st.session_state.get('upload_key') != dataset_key:
-        st.session_state.pop('uploaded_df', None)
+    if (
+        st.session_state.get("upload_key") != dataset_key
+        or "uploaded_df" not in st.session_state
+    ):
+        st.session_state.pop("uploaded_df", None)
+        st.session_state.pop("upload_key", None)
+
         try:
-            st.session_state['uploaded_df'] = load_uploaded_data(upload, formats[fmt])
-            st.session_state['upload_key'] = dataset_key
+            upload.seek(0)
+            st.session_state["uploaded_df"] = load_uploaded_data(
+                upload, formats[fmt]
+            )
+            st.session_state["upload_key"] = dataset_key
+
         except Exception as exc:
-            st.error(f'Unable to read dataset: {exc}')
+            st.error(f"Unable to read dataset: {exc}")
             st.stop()
-    df = st.session_state['uploaded_df']
+
+    df = st.session_state["uploaded_df"]
 if st.session_state.get('active_dataset') != dataset_key:
     for c in ['Year','Region','Category']:
         st.session_state.pop('filter_'+c, None)
