@@ -4,8 +4,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-REQUIRED = ['Order Date', 'Sales', 'Profit', 'Order ID', 'Customer ID',
-            'Category', 'Region', 'Product Name', 'Segment', 'Discount']
+REQUIRED = ['Order Date', 'Sales', 'Profit',
+            'Category', 'Region', 'Product Name',
+            'Segment', 'Discount']
+
+OPTIONAL = ['Order ID', 'Customer ID',
+            'Ship Date', 'Quantity', 'Sub-Category']
 MAX_ROWS = 200_000
 MAX_BYTES = 20 * 1024 * 1024
 
@@ -31,14 +35,43 @@ def preprocess_data(df, date_format=None):
     df = df.copy()
     if len(df) > MAX_ROWS:
         raise ValueError('Maximum supported rows: 200,000.')
-    df.columns = df.columns.astype(str).str.strip()
+    aliases = {
+        'Order Date': ['Date', 'ORDERDATE', 'Sales Date', 'Transaction Date'],
+        'Sales': ['Revenue', 'Sales Amount', 'Total Sales'],
+        'Profit': ['Net Profit', 'Profit Amount'],
+        'Order ID': ['Order Number', 'ORDERNUMBER'],
+        'Customer ID': ['CustomerID', 'Client ID'],
+        'Category': ['Product Category', 'PRODUCTLINE'],
+        'Region': ['Sales Region', 'Territory'],
+        'Product Name': ['Product', 'Item Name'],
+        'Segment': ['Customer Segment'],
+        'Discount': ['Discount Rate', 'Discount Percentage'],
+        'Ship Date': ['Shipping Date'],
+        'Quantity': ['Qty'],
+        'Sub-Category': ['Subcategory']
+    }
+
+    def normalize(name):
+        return ''.join(c for c in str(name).lower()
+                       if c.isalnum())
+
+    mapping = {
+        normalize(alias): standard
+        for standard, names in aliases.items()
+        for alias in [standard] + names
+    }
+
+    df.columns = [
+        mapping.get(normalize(c), str(c).strip())
+        for c in df.columns
+    ]
     if df.columns.duplicated().any():
         raise ValueError('Duplicate column names are not supported.')
     missing = [c for c in REQUIRED if c not in df]
     if missing:
         raise ValueError('Missing required columns: ' + ', '.join(missing))
     # Keep only fields used by the dashboard; omit unnecessary personal details.
-    df = df[REQUIRED + [c for c in ['Ship Date', 'Quantity', 'Sub-Category'] if c in df]].copy()
+    df = df[REQUIRED + [c for c in OPTIONAL if c in df]].copy()
     if df.empty:
         raise ValueError('The dataset is empty.')
     for c in ['Order Date', 'Ship Date']:
@@ -54,7 +87,10 @@ def preprocess_data(df, date_format=None):
         raise ValueError('Sales must be nonnegative; net returns are not supported.')
     if not df['Discount'].between(0, 1).all():
         raise ValueError('Discount must be a decimal between 0 and 1.')
-    for c in ['Order ID', 'Customer ID', 'Category', 'Region', 'Product Name', 'Segment']:
+    for c in ['Order ID', 'Customer ID', 'Category',
+          'Region', 'Product Name', 'Segment']:
+        if c not in df:
+            continue
         df[c] = df[c].astype('string').str.strip()
         if df[c].isna().any() or df[c].eq('').any():
             raise ValueError(f'{c} contains missing or empty values.')
@@ -74,7 +110,7 @@ def sample_template():
         'Order ID': 'ORD-001', 'Customer ID': 'CUST-001',
         'Category': 'Technology', 'Region': 'West',
         'Product Name': 'Demo Phone', 'Segment': 'Consumer', 'Discount': 0.1
-    }], columns=REQUIRED).to_csv(index=False)
+    }], columns=REQUIRED + ['Order ID', 'Customer ID']).to_csv(index=False)
 
 
 if __name__ == '__main__':

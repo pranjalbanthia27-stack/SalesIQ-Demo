@@ -25,39 +25,63 @@ def load_data():
     return pd.read_csv(BASE / 'data/cleaned_sales.csv', parse_dates=['Order Date'])
 
 st.sidebar.header('Dataset Source')
-source = st.sidebar.radio('Choose dataset', ['Demo dataset', 'Upload your own dataset'])
+source = st.sidebar.radio('Choose dataset', [
+    'Demo dataset', 'Upload your own dataset'
+])
+
 if source == 'Demo dataset':
     df = load_data()
     dataset_key = 'demo'
 else:
-    st.sidebar.download_button('Download CSV template', sample_template(), 'sample_sales.csv', 'text/csv')
-    st.sidebar.caption('Use anonymized business data. Template shows the required columns only.')
-    upload = st.sidebar.file_uploader('Upload CSV or Excel (20 MB max)', type=['csv','xlsx'])
-    fmt = st.sidebar.selectbox('Date format', ['YYYY-MM-DD','MM/DD/YYYY','DD/MM/YYYY','Automatic'])
-    formats = {'YYYY-MM-DD':'%Y-%m-%d','MM/DD/YYYY':'%m/%d/%Y','DD/MM/YYYY':'%d/%m/%Y','Automatic':None}
+    st.sidebar.download_button(
+        'Download CSV template',
+        sample_template(),
+        'sample_sales.csv',
+        'text/csv'
+    )
+
+    st.sidebar.caption('Use anonymized business data.')
+
+    upload = st.sidebar.file_uploader(
+        'Upload CSV or Excel (20 MB max)',
+        type=['csv', 'xlsx']
+    )
+
+    fmt = st.sidebar.selectbox('Date format', [
+        'YYYY-MM-DD', 'MM/DD/YYYY', 'DD/MM/YYYY',
+        'DD-MM-YYYY', 'MM-DD-YYYY', 'Automatic'
+    ])
+
+    formats = {
+        'YYYY-MM-DD': '%Y-%m-%d',
+        'MM/DD/YYYY': '%m/%d/%Y',
+        'DD/MM/YYYY': '%d/%m/%Y',
+        'DD-MM-YYYY': '%d-%m-%Y',
+        'MM-DD-YYYY': '%m-%d-%Y',
+        'Automatic': None
+    }
+
     if upload is None:
         st.info('Upload a sales dataset to begin. Forecasting requires at least 36 consecutive months.')
         st.stop()
+
     dataset_key = hashlib.sha256(upload.getvalue()).hexdigest() + fmt + upload.name
-    if (
-        st.session_state.get("upload_key") != dataset_key
-        or "uploaded_df" not in st.session_state
-    ):
-        st.session_state.pop("uploaded_df", None)
-        st.session_state.pop("upload_key", None)
+
+    if (st.session_state.get('upload_key') != dataset_key
+            or 'uploaded_df' not in st.session_state):
+        st.session_state.pop('uploaded_df', None)
+        st.session_state.pop('upload_key', None)
 
         try:
-            upload.seek(0)
-            st.session_state["uploaded_df"] = load_uploaded_data(
+            st.session_state['uploaded_df'] = load_uploaded_data(
                 upload, formats[fmt]
             )
-            st.session_state["upload_key"] = dataset_key
-
+            st.session_state['upload_key'] = dataset_key
         except Exception as exc:
-            st.error(f"Unable to read dataset: {exc}")
+            st.error(f'Unable to read dataset: {exc}')
             st.stop()
 
-    df = st.session_state["uploaded_df"]
+    df = st.session_state['uploaded_df']
 if st.session_state.get('active_dataset') != dataset_key:
     for c in ['Year','Region','Category']:
         st.session_state.pop('filter_'+c, None)
@@ -92,7 +116,7 @@ options = {c: sorted(df[c].dropna().unique().tolist()) for c in ['Year','Region'
 
 def reset_filters():
     for c, values in options.items():
-        st.session_state['filter_'+c] = values.copy()
+        st.session_state['filter_'+c] = values
 
 st.sidebar.button('Reset all filters', on_click=reset_filters)
 selected = {c: st.sidebar.multiselect('Select '+c, values, default=values, key='filter_'+c) for c,values in options.items()}
@@ -102,10 +126,10 @@ st.sidebar.caption('Forecasting and model evaluation use the full dataset. Monet
 
 sales = filtered['Sales'].sum()
 profit = filtered['Profit'].sum()
-orders = filtered['Order ID'].nunique()
-customers = filtered['Customer ID'].nunique()
+orders = filtered['Order ID'].nunique() if 'Order ID' in filtered.columns else None
+customers = filtered['Customer ID'].nunique() if 'Customer ID' in filtered.columns else None
 margin = profit/sales*100 if sales else 0
-average = sales/orders if orders else 0
+average = sales/orders if orders else None
 # Compare consecutive calendar years with the same region/category filters.
 yearly = filtered.groupby('Year')['Sales'].sum().sort_index()
 growth = yearly.pct_change(fill_method=None)*100
@@ -119,9 +143,11 @@ with tab1:
     st.header('Sales Overview')
     a,b,c,d = st.columns(4)
     a.metric('Total Sales',money(sales)); b.metric('Total Profit',money(profit))
-    c.metric('Total Orders',f'{orders:,}'); d.metric('Total Customers',f'{customers:,}')
+    c.metric('Total Orders', f'{orders:,}' if orders is not None else 'N/A')
+    d.metric('Total Customers', f'{customers:,}' if customers is not None else 'N/A')
     a,b,c = st.columns(3)
-    a.metric('Profit Margin',f'{margin:.2f}%'); b.metric('Average Order Value',money(average))
+    a.metric('Profit Margin', f'{margin:.2f}%')
+    b.metric('Average Order Value', money(average) if average is not None else 'N/A')
     c.metric('Latest YoY Sales Growth',f'{latest_growth:.2f}%' if pd.notna(latest_growth) else 'N/A')
     if filtered.empty:
         st.warning('No records match your filters. Select values or reset all filters.')
